@@ -80,7 +80,7 @@ def gain_reference():
     return 2 * n * (1 + np.sin(xi_m)) * J.min()
 
 
-def simulate(k_gain, n_runs=40, hours=8.0, seed=7, m_max=M_MAX, noise=MAG_NOISE_T):
+def simulate(k_gain, n_runs=40, hours=8.0, seed=7, m_max=M_MAX, noise=MAG_NOISE_T, record=False):
     rng = np.random.default_rng(seed)
     sat = make_satrec(ALT)
     steps = int(hours * 3600 / DT)
@@ -95,6 +95,9 @@ def simulate(k_gain, n_runs=40, hours=8.0, seed=7, m_max=M_MAX, noise=MAG_NOISE_
     rate_hist = np.empty((steps + 1, n_runs))
     rate_hist[0] = np.linalg.norm(w, axis=1) / DEG
     m_hist = np.zeros(steps)
+    if record:
+        w_rec = np.empty((steps + 1, n_runs, 3)); w_rec[0] = w
+        m_rec = np.zeros((steps, n_runs, 3))
     for i in range(steps):
         C = q_to_dcm(q)
         Bb = np.einsum('nij,j->ni', C, B_i[:, i])
@@ -123,6 +126,8 @@ def simulate(k_gain, n_runs=40, hours=8.0, seed=7, m_max=M_MAX, noise=MAG_NOISE_
         w = w + DT / 6 * (k1w + 2 * k2w + 2 * k3w + k4w)
         q /= np.linalg.norm(q, axis=1)[:, None]
         rate_hist[i + 1] = np.linalg.norm(w, axis=1) / DEG
+        if record:
+            w_rec[i + 1] = w; m_rec[i] = m
         m_hist[i] = np.mean(np.abs(m) >= m_max * 0.999)
     # detumble time: first time the rate stays below threshold for the rest of the run
     below = rate_hist < W_DONE_DEG
@@ -131,7 +136,10 @@ def simulate(k_gain, n_runs=40, hours=8.0, seed=7, m_max=M_MAX, noise=MAG_NOISE_
         bad = np.where(~below[:, j])[0]
         idx = bad[-1] + 1 if len(bad) else 0
         t_done.append(t[idx] / 3600 if idx <= steps else np.nan)
-    return dict(t_h=t, rate=rate_hist, t_done_h=np.array(t_done), sat_frac=m_hist)
+    out = dict(t_h=t, rate=rate_hist, t_done_h=np.array(t_done), sat_frac=m_hist)
+    if record:
+        out.update(w=w_rec, m=m_rec, B_eci=B_i)
+    return out
 
 
 def main():

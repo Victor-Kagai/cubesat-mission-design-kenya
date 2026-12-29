@@ -6,6 +6,8 @@ is **tested against the real decay of Taifa-1**, Kenya's first operational Earth
 
 **Full project report (every decision, number and mistake):** [PROJECT_REPORT.md](PROJECT_REPORT.md)
 
+**Gallery of 27 plots and an animation:** [GALLERY.md](GALLERY.md)
+
 ![Ground tracks over Kenya](figures/fig1_groundtrack.png)
 
 | | |
@@ -35,7 +37,8 @@ is **tested against the real decay of Taifa-1**, Kenya's first operational Earth
 | [`PROJECT_REPORT.md`](PROJECT_REPORT.md) | Long-form report: method, checks, every trade, mistakes caught, limitations, next steps |
 | `tools/` | Python analysis; `run_all.py` rebuilds everything |
 | `data/` | Inputs (CelesTrak space weather, NOAA solar forecast, Natural Earth borders) and result files |
-| `figures/` | The seven figures |
+| `figures/` | The seven report figures |
+| [`figures/gallery/`](GALLERY.md) | 27 more plots and an orbit animation, with captions |
 
 ## Rebuilding
 
@@ -43,6 +46,7 @@ is **tested against the real decay of Taifa-1**, Kenya's first operational Earth
 pip install sgp4 pymsis numpy scipy matplotlib openpyxl python-docx
 python tools/run_all.py           # about 15 minutes
 python tools/run_all.py --quick   # reuse the orbit-trade and detumble results
+python tools/build_gallery.py     # the gallery (uses data/gallery_cache/ where present)
 ```
 
 ## Data sources
