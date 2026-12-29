@@ -93,32 +93,68 @@ def runs_of(mask):
 
 # =============================== ORBIT ======================================
 def g_orbit3d():
-    sat, t, r, v, jd, rf = track(period_min(ALT) * 3 / 1440, step=20)
+    sat, t, r, v, jd, rf = track(3, step=20)
+    klat, klon = 0.5, 38.0
+    lat_s, lon_s = sub_point(rf)
+    sun_all, _ = sun_eci(jd); sunf = eci_to_ecef(sun_all, jd)
+    day = np.sum(rf * sunf, 0) > 0
+    dist = np.hypot(lat_s - klat, (lon_s - klon) * np.cos(klat * DEG)); dist[~day] = 1e9
+    k0 = int(np.argmin(dist))                      # first-3-days daylight pass closest to Kenya
+    th = gmst(jd[k0])
+    n_orb = int(period_min(ALT) * 60 / 20)
+    sl = slice(max(k0 - n_orb // 2, 0), k0 + n_orb // 2)
+    azim, elev = np.degrees(klon * DEG + th) % 360 + 25, 20.0
+    V = np.array([np.cos(elev * DEG) * np.cos(azim * DEG), np.cos(elev * DEG) * np.sin(azim * DEG), np.sin(elev * DEG)])
+
+    def front(P, surface=True):
+        # visible if on the near hemisphere (surface points) or not behind the Earth's disc (points in space)
+        d = V @ P
+        if surface:
+            return d > 0
+        perp = P - np.outer(V, d)
+        return (d > 0) | (np.linalg.norm(perp, axis=0) > RE)
+
+    def masked(P, ok):
+        Q = P.astype(float).copy(); Q[:, ~ok] = np.nan
+        return Q
+
     fig = plt.figure(figsize=(7, 7)); ax = fig.add_subplot(projection="3d")
-    u, w = np.mgrid[0:2 * np.pi:60j, 0:np.pi:30j]
-    ax.plot_surface(RE * np.cos(u) * np.sin(w), RE * np.sin(u) * np.sin(w), RE * np.cos(w), color="#e8eef8", alpha=0.35, lw=0, zorder=0)
+    s = sun_all[:, k0] / np.linalg.norm(sun_all[:, k0])
+    u, w = np.mgrid[0:2 * np.pi:120j, 0:np.pi:60j]
+    X, Y, Z = RE * np.cos(u) * np.sin(w), RE * np.sin(u) * np.sin(w), RE * np.cos(w)
+    lit = (X * s[0] + Y * s[1] + Z * s[2]) / RE
+    cols = np.where((lit > 0)[..., None], plt.cm.Blues(0.10 + 0.08 * np.clip(lit, 0, 1)), plt.cm.Greys(0.55))
+    ax.plot_surface(X, Y, Z, facecolors=cols, lw=0, shade=False, alpha=1.0, zorder=0)
     gj = json.load(open(os.path.join(D, "world_ne110m.geojson")))
-    th = gmst(jd[0])
     for f in gj["features"]:
         gg = f["geometry"]
-        for p in (gg["coordinates"] if gg["type"] == "MultiPolygon" else [gg["coordinates"]]):
-            c = np.array(p[0]) * DEG
+        for poly in (gg["coordinates"] if gg["type"] == "MultiPolygon" else [gg["coordinates"]]):
+            c = np.array(poly[0]) * DEG
             lo = c[:, 0] + th
-            x, y, z = RE * np.cos(c[:, 1]) * np.cos(lo), RE * np.cos(c[:, 1]) * np.sin(lo), RE * np.sin(c[:, 1])
+            P = 1.003 * RE * np.vstack([np.cos(c[:, 1]) * np.cos(lo), np.cos(c[:, 1]) * np.sin(lo), np.sin(c[:, 1])])
             ken = f["properties"]["iso"] == "KEN"
-            ax.plot(x * 1.002, y * 1.002, z * 1.002, color=ORANGE if ken else "#8a93a3", lw=1.6 if ken else 0.4)
-    ax.plot(*r[:, : int(period_min(ALT) * 3)], color=BLUE, lw=1.6, label=f"Orbit, {ALT:.0f} km SSO")
-    s, _ = sun_eci(jd[:1])
-    ax.quiver(0, 0, 0, *(s[:, 0] * RE * 2.1), color="#e0a800", lw=2, arrow_length_ratio=0.08)
-    ax.text(*(s[:, 0] * RE * 2.25), "to the Sun", color="#b38600", fontsize=9, weight="bold")
-    h = np.cross(r[:, 0], v[:, 0]); h = h / np.linalg.norm(h)
-    ax.quiver(0, 0, 0, *(h * RE * 1.6), color=NAVY, lw=1.5, arrow_length_ratio=0.08)
-    ax.text(*(h * RE * 1.7), "orbit normal", color=NAVY, fontsize=8)
-    lim = RE * 1.3
-    ax.set_xlim(-lim, lim); ax.set_ylim(-lim, lim); ax.set_zlim(-lim, lim); ax.set_box_aspect((1, 1, 1))
-    ax.set_axis_off(); ax.view_init(elev=np.degrees(np.arcsin(h[2])) * 0 + 28, azim=np.degrees(np.arctan2(h[1], h[0])) - 35)
-    ax.set_title(f"The {ALT:.0f} km sun-synchronous orbit in 3D (Kenya in orange)", fontsize=11, weight="bold")
-    save(fig, "g01_orbit_3d.png", "The orbit in 3D. The plane stays at a fixed angle to the Sun all year (sun-synchronous); Kenya is outlined in orange.")
+            ax.plot(*masked(P, front(P)), color=ORANGE if ken else "#6b7686", lw=1.8 if ken else 0.5, zorder=5 if ken else 3)
+    P = r[:, sl]
+    ok = front(P, surface=False)
+    ax.plot(*masked(P, ok), color=BLUE, lw=1.8, zorder=6)
+    ax.scatter(*r[:, k0], s=60, color=ORANGE, edgecolor="white", lw=1, zorder=9, depthshade=False)
+    right = np.cross([0, 0, 1], V); right /= np.linalg.norm(right)
+    ax.text(*(r[:, k0] + right * RE * 0.12), "satellite over Kenya\n(10:30 local time)", fontsize=8.5, color=NAVY, weight="bold", ha="left", va="center", zorder=9)
+    h = np.cross(r[:, k0], v[:, k0]); h = h / np.linalg.norm(h)
+    for vec, col, lab, L in ((h, NAVY, "orbit normal", 1.45),):
+        if V @ vec < -0.2:   # pointing away from the viewer: start it on the visible limb side is impossible, so skip
+            continue
+        a0 = vec * RE * 1.02
+        ax.quiver(*a0, *(vec * RE * (L - 1.02)), color=col, lw=2, arrow_length_ratio=0.12, zorder=7)
+        ax.text(*(vec * RE * L + np.array([0, 0, 0.12 * RE])), lab, color=col, fontsize=9, weight="bold", ha="center", zorder=8)
+    lim = RE * 1.45
+    ax.set_xlim(-lim, lim); ax.set_ylim(-lim, lim); ax.set_zlim(-lim, lim); ax.set_box_aspect((1, 1, 1), zoom=1.45)
+    ax.set_axis_off(); ax.view_init(elev=elev, azim=azim)
+    ax.computed_zorder = False
+    ax.set_title(f"The {ALT:.0f} km sun-synchronous orbit (Kenya in orange)", fontsize=11, weight="bold")
+    fig.text(0.5, 0.11, "Viewed from close to the Sun's direction at the moment of the pass, so the whole visible side is in daylight.\nThe orbit plane keeps this angle to the Sun all year (sun-synchronous).",
+             ha="center", fontsize=8.5, color="#444")
+    save(fig, "g01_orbit_3d.png", "One revolution of the orbit, at the moment the satellite passes over Kenya in the late morning. The near-polar plane keeps a fixed angle to the Sun all year (sun-synchronous); Kenya is outlined in orange.")
 
 
 def g_world_track():

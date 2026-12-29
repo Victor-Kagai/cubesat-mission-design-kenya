@@ -1,5 +1,5 @@
 {
- "g01_orbit_3d.png": "The orbit in 3D. The plane stays at a fixed angle to the Sun all year (sun-synchronous); Kenya is outlined in orange.",
+ "g01_orbit_3d.png": "One revolution of the orbit, at the moment the satellite passes over Kenya in the late morning. The near-polar plane keeps a fixed angle to the Sun all year (sun-synchronous); Kenya is outlined in orange.",
  "g02_world_groundtrack.png": "One day of ground track. Orange dots are the daylight (imaging) half of each orbit; navy dots are the night half.",
  "g03_skyplots.png": "Sky plots of all passes in one week. Tracks run roughly north-south because the orbit is near-polar.",
  "g04_elevation_one_day.png": "Elevation over one day: two groups of passes, one in the morning (UTC+3 local ~10:30) and one late evening.",

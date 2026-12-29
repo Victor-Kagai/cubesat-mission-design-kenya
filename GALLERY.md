@@ -8,7 +8,7 @@ The seven report figures are in [`figures/`](figures/).
 
 ![g01_orbit_3d.png](figures/gallery/g01_orbit_3d.png)
 
-**g01_orbit_3d**: The orbit in 3D. The plane stays at a fixed angle to the Sun all year (sun-synchronous); Kenya is outlined in orange.
+**g01_orbit_3d**: One revolution of the orbit, at the moment the satellite passes over Kenya in the late morning. The near-polar plane keeps a fixed angle to the Sun all year (sun-synchronous); Kenya is outlined in orange.
 
 ![g02_world_groundtrack.png](figures/gallery/g02_world_groundtrack.png)
 
